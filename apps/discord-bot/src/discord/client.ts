@@ -1,4 +1,4 @@
-import { Client, GatewayIntentBits } from "discord.js";
+import { Client, GatewayIntentBits, Partials } from "discord.js";
 
 export const createDiscordClient = () =>
   new Client({
@@ -11,4 +11,5 @@ export const createDiscordClient = () =>
       GatewayIntentBits.GuildMessages,
       GatewayIntentBits.MessageContent,
     ],
+    partials: [Partials.GuildMember, Partials.User],
   });
