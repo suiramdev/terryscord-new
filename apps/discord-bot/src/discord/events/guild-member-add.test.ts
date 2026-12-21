@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, mock } from "bun:test";
 
-import { ChannelType } from "discord.js";
+import { ChannelType, Collection } from "discord.js";
 import type { Client, GuildMember } from "discord.js";
 
 // oxlint-disable-next-line jest/require-hook
@@ -32,55 +32,96 @@ interface FakeChannel {
   deletable: boolean;
   delete: () => Promise<void>;
   id: string;
+  name: string;
   parentId: string | null;
+  permissionOverwrites: { cache: Collection<string, unknown> };
+  position: number;
   topic: string | null;
   type: ChannelType;
 }
 
-const createFakeGuild = () => {
-  const channels = new Map<string, FakeChannel>();
+interface FakeChannelInput {
+  name?: string;
+  parentId?: string | null;
+  topic?: string | null;
+  type?: ChannelType;
+}
+
+const createFakeGuild = ({ canCreateCategory = true } = {}) => {
+  const channels = new Collection<string, FakeChannel>();
   let nextId = 0;
 
-  const addChannel = (topic: string | null, parentId: string | null) => {
+  const addChannel = ({
+    name = "channel",
+    parentId = null,
+    topic = null,
+    type = ChannelType.GuildText,
+  }: FakeChannelInput) => {
     nextId += 1;
-    const id = `channel-${nextId}`;
+    const id =
+      type === ChannelType.GuildCategory && nextId === 1
+        ? CATEGORY_ID
+        : `channel-${nextId}`;
     const channel: FakeChannel = {
       deletable: true,
       delete: async () => {
         await channels.delete(id);
       },
       id,
+      name,
       parentId,
+      permissionOverwrites: { cache: new Collection() },
+      position: 0,
       topic,
-      type: ChannelType.GuildText,
+      type,
     };
     channels.set(id, channel);
     return channel;
   };
 
+  const create = async ({
+    name,
+    parent,
+    topic,
+    type,
+  }: {
+    name: string;
+    parent?: string;
+    topic?: string;
+    type: ChannelType;
+  }) => {
+    if (type === ChannelType.GuildCategory && !canCreateCategory) {
+      throw new Error("Missing Permissions");
+    }
+    const parentId = parent ?? null;
+    const childCount = channels.filter(
+      (channel) => channel.parentId === parentId
+    ).size;
+    if (parentId && childCount >= DISCORD_CATEGORY_CHANNEL_LIMIT) {
+      throw new Error("Maximum number of channels in category reached (50)");
+    }
+    return await addChannel({ name, parentId, topic, type });
+  };
+
+  addChannel({ name: "Vérification", type: ChannelType.GuildCategory });
+
   const guild = {
-    channels: {
-      cache: channels,
-      create: async ({ parent, topic }: { parent?: string; topic: string }) => {
-        const parentId = parent ?? null;
-        const childCount = [...channels.values()].filter(
-          (channel) => channel.parentId === parentId
-        ).length;
-        if (parentId && childCount >= DISCORD_CATEGORY_CHANNEL_LIMIT) {
-          throw new Error(
-            "Maximum number of channels in category reached (50)"
-          );
-        }
-        return await addChannel(topic, parentId);
-      },
-      fetch: async () => await channels,
-    },
+    channels: { cache: channels, create, fetch: async () => await channels },
     id: "guild-1",
     members: { me: { id: "bot" } },
     roles: { everyone: { id: "everyone" } },
   };
 
-  return { addChannel, channels, guild };
+  const fillCategory = (parentId: string, topicPrefix?: string) => {
+    for (let index = 0; index < DISCORD_CATEGORY_CHANNEL_LIMIT; index += 1) {
+      addChannel({
+        parentId,
+        topic: topicPrefix ? `${topicPrefix}-${index}` : null,
+      });
+    }
+  };
+
+  return { addChannel, channels, fillCategory, guild };
 };
 
 const settings = {
@@ -96,6 +137,14 @@ const createMember = (guild: unknown) =>
     user: { tag: "member#0001", username: "member" },
   }) as unknown as GuildMember;
 
+const createChannelFor = async (guild: unknown) =>
+  (await createVerificationChannel({
+    debugEnabled: false,
+    member: createMember(guild),
+    settings: settings as never,
+    source: "guildMemberAdd",
+  })) as unknown as FakeChannel;
+
 describe("createVerificationChannel", () => {
   let fake: ReturnType<typeof createFakeGuild>;
 
@@ -105,63 +154,63 @@ describe("createVerificationChannel", () => {
 
   it("creates the channel in the category when it has 49 channels", async () => {
     for (let index = 0; index < 49; index += 1) {
-      fake.addChannel(null, CATEGORY_ID);
+      fake.addChannel({ parentId: CATEGORY_ID });
     }
 
-    const channel = (await createVerificationChannel({
-      debugEnabled: false,
-      member: createMember(fake.guild),
-      settings: settings as never,
-      source: "guildMemberAdd",
-    })) as unknown as FakeChannel;
+    const channel = await createChannelFor(fake.guild);
 
     expect(channel.parentId).toBe(CATEGORY_ID);
   });
 
   it("frees orphaned channels and stays in the category when it is full", async () => {
-    for (let index = 0; index < 50; index += 1) {
-      fake.addChannel(`captcha-verification:gone-${index}`, CATEGORY_ID);
-    }
+    fake.fillCategory(CATEGORY_ID, "captcha-verification:gone");
 
-    const channel = (await createVerificationChannel({
-      debugEnabled: false,
-      member: createMember(fake.guild),
-      settings: settings as never,
-      source: "guildMemberAdd",
-    })) as unknown as FakeChannel;
+    const channel = await createChannelFor(fake.guild);
 
     expect(channel.parentId).toBe(CATEGORY_ID);
   });
 
-  it("never creates the channel at the root when the category stays full", async () => {
-    for (let index = 0; index < 50; index += 1) {
-      fake.addChannel(null, CATEGORY_ID);
-    }
+  it("creates an overflow category when the category stays full", async () => {
+    fake.fillCategory(CATEGORY_ID);
 
-    await expect(
-      createVerificationChannel({
-        debugEnabled: false,
-        member: createMember(fake.guild),
-        settings: settings as never,
-        source: "guildMemberAdd",
-      })
-    ).rejects.toThrow();
+    const channel = await createChannelFor(fake.guild);
+    const overflow = fake.channels.get(String(channel.parentId));
 
-    const rootChannels = [...fake.channels.values()].filter(
-      (channel) => channel.parentId === null
-    );
-    expect(rootChannels).toHaveLength(0);
+    expect(channel.parentId).not.toBe(CATEGORY_ID);
+    expect(overflow?.type).toBe(ChannelType.GuildCategory);
+    expect(overflow?.name).toBe("Vérification");
+  });
+
+  it("reuses an overflow category that still has room", async () => {
+    fake.fillCategory(CATEGORY_ID);
+    const overflow = fake.addChannel({
+      name: "Vérification",
+      type: ChannelType.GuildCategory,
+    });
+
+    const channel = await createChannelFor(fake.guild);
+
+    expect(channel.parentId).toBe(overflow.id);
+  });
+
+  it("still creates the channel without category as a last resort", async () => {
+    fake = createFakeGuild({ canCreateCategory: false });
+    fake.fillCategory(CATEGORY_ID);
+
+    const channel = await createChannelFor(fake.guild);
+
+    expect(channel.parentId).toBeNull();
   });
 });
 
 describe("cleanupOrphanedVerificationChannels", () => {
   it("deletes verification channels without an active session and keeps others", async () => {
     const fake = createFakeGuild();
-    const orphan = fake.addChannel(
-      "captcha-verification:left-member",
-      CATEGORY_ID
-    );
-    const regular = fake.addChannel("general chat", null);
+    const orphan = fake.addChannel({
+      parentId: CATEGORY_ID,
+      topic: "captcha-verification:left-member",
+    });
+    const regular = fake.addChannel({ topic: "general chat" });
     const client = {
       guilds: { cache: new Map([[fake.guild.id, fake.guild]]) },
     } as unknown as Client<true>;

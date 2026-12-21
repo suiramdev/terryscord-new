@@ -38,6 +38,7 @@ const CAPTCHA_CHANNEL_TOPIC_PREFIX = "captcha-verification";
 const CAPTCHA_IMAGE_FILE_NAME = "captcha.png";
 const CAPTCHA_REGENERATE_BUTTON_CUSTOM_ID = "captcha-regenerate";
 const CHANNEL_DELETE_DELAY_MS = 2000;
+const DISCORD_CATEGORY_CHANNEL_LIMIT = 50;
 const ORPHANED_CHANNEL_CLEANUP_INTERVAL_MS = 15 * 60 * 1000;
 const CHANNEL_NAME_DEFAULT_PREFIX = t("verification.channelName.prefix");
 const VERIFICATION_EMBED_COLOR_INFO = 2_484_063;
@@ -479,54 +480,95 @@ const cleanupOrphanedGuildChannels = async (guild: Guild): Promise<void> => {
   }
 };
 
-const logCategoryChannelCreationFailure = ({
-  error,
-  final,
-  member,
-  settings,
+const resolveOverflowCategoryId = async ({
+  guild,
+  categoryId,
 }: {
-  error: unknown;
-  final: boolean;
-  member: GuildMember;
-  settings: GuildCaptchaSettings;
-}): void => {
-  const payload = {
-    categoryId: settings.captchaCategoryId,
-    err: error,
-    guildId: member.guild.id,
-    userId: member.id,
-  };
-
-  if (final) {
-    log.error({
-      ...payload,
-      message:
-        "Cannot create captcha channel in configured category (full, missing or no permission). Not creating it outside the category.",
-    });
-    return;
+  guild: Guild;
+  categoryId: string;
+}): Promise<string> => {
+  const category = guild.channels.cache.get(categoryId);
+  if (category?.type !== ChannelType.GuildCategory) {
+    throw new Error(`Captcha category ${categoryId} not found.`);
   }
 
-  log.warn({
-    ...payload,
-    message:
-      "Failed to create captcha channel in configured category. Cleaning orphaned channels and retrying in category.",
+  const countChildren = (parentId: string): number =>
+    guild.channels.cache.filter((channel) => channel.parentId === parentId)
+      .size;
+  const existingOverflow = guild.channels.cache.find(
+    (channel) =>
+      channel.type === ChannelType.GuildCategory &&
+      channel.id !== category.id &&
+      channel.name === category.name &&
+      countChildren(channel.id) < DISCORD_CATEGORY_CHANNEL_LIMIT
+  );
+  if (existingOverflow) {
+    return existingOverflow.id;
+  }
+
+  const overflow = await guild.channels.create({
+    name: category.name,
+    permissionOverwrites: [...category.permissionOverwrites.cache.values()],
+    position: category.position + 1,
+    reason: t("verification.audit.createOverflowCategory"),
+    type: ChannelType.GuildCategory,
   });
+  return overflow.id;
 };
 
-const retryCategoryChannelCreation = async ({
+const createVerificationChannelOutsideCategory = async ({
   attempt,
+  categoryId,
   member,
-  settings,
 }: {
-  attempt: () => Promise<TextChannel>;
+  attempt: (categoryId: string | null) => Promise<TextChannel>;
+  categoryId: string;
   member: GuildMember;
-  settings: GuildCaptchaSettings;
 }): Promise<TextChannel> => {
+  const payload = { categoryId, guildId: member.guild.id, userId: member.id };
+
   try {
-    return await attempt();
+    const overflowCategoryId = await resolveOverflowCategoryId({
+      categoryId,
+      guild: member.guild,
+    });
+    log.warn({
+      ...payload,
+      message: "Captcha category is full. Using overflow category.",
+      overflowCategoryId,
+    });
+    return await attempt(overflowCategoryId);
   } catch (error: unknown) {
-    logCategoryChannelCreationFailure({ error, final: true, member, settings });
-    throw error;
+    log.error({
+      ...payload,
+      err: error,
+      message:
+        "Cannot create captcha channel in configured or overflow category. Creating it without category.",
+    });
+  }
+
+  return await attempt(null);
+};
+
+const retryAfterOrphanCleanup = async ({
+  attempt,
+  categoryId,
+  member,
+}: {
+  attempt: (categoryId: string | null) => Promise<TextChannel>;
+  categoryId: string;
+  member: GuildMember;
+}): Promise<TextChannel> => {
+  await cleanupOrphanedGuildChannels(member.guild);
+
+  try {
+    return await attempt(categoryId);
+  } catch {
+    return await createVerificationChannelOutsideCategory({
+      attempt,
+      categoryId,
+      member,
+    });
   }
 };
 
@@ -541,32 +583,34 @@ export const createVerificationChannel = async ({
   settings: GuildCaptchaSettings;
   source: VerificationSource;
 }): Promise<TextChannel> => {
-  const attempt = () =>
+  const categoryId = settings.captchaCategoryId;
+  const attempt = (parentId: string | null) =>
     createVerificationChannelAttempt({
-      categoryId: settings.captchaCategoryId,
+      categoryId: parentId,
       debugEnabled,
       member,
       settings,
       source,
     });
 
-  if (!settings.captchaCategoryId) {
-    return await attempt();
+  if (!categoryId) {
+    return await attempt(null);
   }
 
   try {
-    return await attempt();
+    return await attempt(categoryId);
   } catch (error: unknown) {
-    logCategoryChannelCreationFailure({
-      error,
-      final: false,
-      member,
-      settings,
+    log.warn({
+      categoryId,
+      err: error,
+      guildId: member.guild.id,
+      message:
+        "Failed to create captcha channel in configured category. Cleaning orphaned channels and retrying.",
+      userId: member.id,
     });
   }
 
-  await cleanupOrphanedGuildChannels(member.guild);
-  return await retryCategoryChannelCreation({ attempt, member, settings });
+  return await retryAfterOrphanCleanup({ attempt, categoryId, member });
 };
 
 const resolveVerifiedRole = async ({
