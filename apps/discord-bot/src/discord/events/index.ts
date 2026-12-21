@@ -9,6 +9,7 @@ import {
   handleGuildMemberAdd,
   handleGuildMemberRemove,
   recoverPendingVerificationSessions,
+  startOrphanedVerificationChannelCleanup,
 } from "./guild-member-add";
 import { handleInteractionCreate } from "./interaction-create";
 import { handleReady } from "./ready";
@@ -39,6 +40,7 @@ export const registerEventHandlers = ({
       await handleReady(readyClient, onReady);
       await recoverPendingVerificationSessions(readyClient);
       await cleanupOrphanedVerificationChannels(readyClient);
+      startOrphanedVerificationChannelCleanup(readyClient);
       log.info({
         durationMs: Date.now() - startedAt,
         message: "Discord ready event completed",

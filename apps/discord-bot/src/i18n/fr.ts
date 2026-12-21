@@ -580,6 +580,8 @@ export const frTranslations = {
     "Message restauré: tous les Role Pick Buttons ont été retirés (total: **{count}**).",
   "verification.audit.cleanupOrphaned":
     "Nettoyage d'un salon captcha orphelin de vérification",
+  "verification.audit.createOverflowCategory":
+    "Catégorie captcha pleine : création d'une catégorie de débordement",
   "verification.audit.createReason":
     "Vérification captcha ({source}) pour {memberTag}",
   "verification.audit.internalError":
