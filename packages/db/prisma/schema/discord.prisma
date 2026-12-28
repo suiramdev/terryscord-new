@@ -117,3 +117,42 @@ model GuildChannelNameUpdater {
 
   @@map("guild_channel_name_updater")
 }
+
+model GuildTicketSetting {
+  guildId           String   @id
+  categoryId        String
+  archiveCategoryId String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@map("guild_ticket_setting")
+}
+
+enum GuildTicketStatus {
+  OPEN
+  CLOSED
+  ARCHIVED
+
+  @@map("guild_ticket_status")
+}
+
+model GuildTicket {
+  id               Int               @id @default(autoincrement())
+  guildId          String
+  userId           String
+  subject          String
+  status           GuildTicketStatus @default(OPEN)
+  /// Null only while the Discord channel is being created.
+  channelId        String?           @unique
+  /// "guildId:userId" while the ticket is open, null afterwards. The unique
+  /// constraint is what limits a member to one open ticket per guild.
+  openKey          String?           @unique
+  closedAt         DateTime?
+  closedByUserId   String?
+  archivedAt       DateTime?
+  archivedByUserId String?
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+
+  @@map("guild_ticket")
+}
