@@ -431,6 +431,20 @@ export const frTranslations = {
     "Définir le modèle de nom de salon",
   "commands.sbox.sub.show.description":
     "Afficher la configuration s&box actuelle",
+  "commands.ticket.description": "Ouvrir et gérer les tickets de support",
+  "commands.ticket.option.archiveCategory.description":
+    "Catégorie où déplacer les tickets archivés",
+  "commands.ticket.option.category.description":
+    "Catégorie où créer les salons de ticket",
+  "commands.ticket.option.channel.description":
+    "Salon où publier le bouton d'ouverture de ticket",
+  "commands.ticket.sub.archive.description":
+    "Archiver le ticket de ce salon (administrateurs)",
+  "commands.ticket.sub.close.description":
+    "Fermer le ticket de ce salon (administrateurs)",
+  "commands.ticket.sub.open.description": "Ouvrir un ticket",
+  "commands.ticket.sub.setup.description":
+    "Configurer les tickets et publier le bouton d'ouverture (administrateurs)",
   "common.disabled": "désactivé",
   "common.enabled": "activé",
   "common.notConfigured": "non configuré",
@@ -578,6 +592,63 @@ export const frTranslations = {
     "Role Pick Button supprimé (éléments retirés: **{count}**).",
   "rolePickButton.success.restored":
     "Message restauré: tous les Role Pick Buttons ont été retirés (total: **{count}**).",
+  "ticket.audit.archive": "Ticket #{ticketId} archivé par {actorId}",
+  "ticket.audit.close": "Ticket #{ticketId} fermé par {actorId}",
+  "ticket.audit.open": "Ticket #{ticketId} ouvert par {userTag}",
+  "ticket.button.archive": "Archiver",
+  "ticket.button.close": "Fermer",
+  "ticket.button.open": "Ouvrir un ticket",
+  "ticket.channel.topic": "Ticket #{ticketId} de <@{userId}>",
+  "ticket.dm.archived":
+    "Votre ticket sur **{guildName}** a été archivé. Vous n'avez plus accès au salon.",
+  "ticket.dm.closed":
+    "Votre ticket sur **{guildName}** a été fermé. Vous pouvez encore relire la conversation dans <#{channelId}>.",
+  "ticket.dm.deleted":
+    "Le salon de votre ticket sur **{guildName}** a été supprimé. Si votre demande n'est pas résolue, vous pouvez ouvrir un nouveau ticket.",
+  "ticket.errors.adminRequired":
+    "Seuls les administrateurs peuvent effectuer cette action.",
+  "ticket.errors.alreadyArchived": "Ce ticket est déjà archivé.",
+  "ticket.errors.alreadyClosed": "Ce ticket est déjà fermé.",
+  "ticket.errors.alreadyOpen":
+    "Vous avez déjà un ticket ouvert : <#{channelId}>.",
+  "ticket.errors.botPermissions":
+    "Il me manque des permissions sur le serveur ou dans les salons choisis : {permissions}.",
+  "ticket.errors.busy": "Une action est déjà en cours sur ce ticket.",
+  "ticket.errors.creationPending":
+    "Votre ticket est déjà en cours de création. Patientez quelques instants.",
+  "ticket.errors.dmFailed":
+    "Le membre n'a pas pu être prévenu : ses messages privés sont fermés ou il est injoignable.",
+  "ticket.errors.notConfigured":
+    "Les tickets ne sont pas encore configurés. Un administrateur doit exécuter `/ticket setup`.",
+  "ticket.errors.notTicketChannel": "Ce salon n'est pas lié à un ticket.",
+  "ticket.errors.serverOnly":
+    "Les tickets ne sont disponibles que dans un serveur.",
+  "ticket.errors.unexpected":
+    "Une erreur est survenue. Réessayez, puis contactez un administrateur si le problème persiste.",
+  "ticket.field.reason": "Raison",
+  "ticket.form.archiveTitle": "Archiver le ticket",
+  "ticket.form.closeTitle": "Fermer le ticket",
+  "ticket.form.description": "Décrivez votre demande",
+  "ticket.form.reason": "Raison",
+  "ticket.form.reasonHelp": "Elle sera envoyée au membre en message privé.",
+  "ticket.form.subject": "Sujet",
+  "ticket.form.title": "Ouvrir un ticket",
+  "ticket.message.archived":
+    "Ticket archivé par <@{actorId}>. Seuls les administrateurs peuvent encore voir ce salon.",
+  "ticket.message.closed":
+    "Ticket fermé par <@{actorId}>. Le salon reste consultable en lecture seule.",
+  "ticket.message.footer": "Ticket #{ticketId}",
+  "ticket.message.welcome":
+    "<@{userId}>, votre ticket est ouvert. Un administrateur vous répondra ici.",
+  "ticket.panel.description":
+    "Une question, un problème ou une demande particulière ? Notre équipe est là pour vous aider.\n\nOuvrez un ticket et décrivez votre situation : nous vous répondrons dans un salon privé, dès que possible.",
+  "ticket.panel.title": "Besoin d'aide ?",
+  "ticket.success.archived": "Ticket archivé.",
+  "ticket.success.closed": "Ticket fermé.",
+  "ticket.success.dmSent": "Le membre a été prévenu en message privé.",
+  "ticket.success.opened": "Votre ticket est ouvert : <#{channelId}>.",
+  "ticket.success.setup":
+    "Tickets configurés. Le bouton d'ouverture est publié dans <#{channelId}>.",
   "verification.audit.cleanupOrphaned":
     "Nettoyage d'un salon captcha orphelin de vérification",
   "verification.audit.createOverflowCategory":

@@ -6,6 +6,7 @@ import { giveawayCommand } from "./giveaway";
 import { helloCommand } from "./hello";
 import { rolePickButtonCommand } from "./role-pick-button";
 import { rssCommand } from "./rss";
+import { ticketCommand } from "./ticket";
 import type { SlashCommand } from "./types";
 
 export const commands: readonly SlashCommand[] = [
@@ -17,6 +18,7 @@ export const commands: readonly SlashCommand[] = [
   helloCommand,
   rssCommand,
   rolePickButtonCommand,
+  ticketCommand,
 ];
 
 export const commandRegistry: ReadonlyMap<string, SlashCommand> = new Map(
