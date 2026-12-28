@@ -11,6 +11,7 @@ import {
 } from "@/commands/role-pick-button";
 import type { SlashCommand } from "@/commands/types";
 import { replyWithEmbed } from "@/discord/embeds";
+import { handleTicketInteraction } from "@/discord/ticket-interactions";
 import { t } from "@/i18n";
 import { handleGiveawayEnterInteraction } from "@/integrations/giveaway-service";
 
@@ -249,6 +250,10 @@ export const handleInteractionCreate = async (
   }
 
   if (await handleGiveawayButtonIfPresent(interaction)) {
+    return;
+  }
+
+  if (await handleTicketInteraction(interaction)) {
     return;
   }
 

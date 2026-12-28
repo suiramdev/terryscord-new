@@ -3,6 +3,7 @@ import type { Client } from "discord.js";
 import { log } from "evlog";
 
 import { commandRegistry } from "@/commands";
+import { handleTicketChannelDelete } from "@/integrations/ticket-service";
 
 import {
   cleanupOrphanedVerificationChannels,
@@ -92,6 +93,25 @@ export const registerEventHandlers = ({
         guildId: member.guild.id,
         message: "Guild member remove handler failed",
         userId: member.id,
+      });
+    }
+  });
+
+  client.on(Events.ChannelDelete, async (channel) => {
+    if (channel.isDMBased()) {
+      return;
+    }
+
+    try {
+      await handleTicketChannelDelete({
+        channelId: channel.id,
+        guild: channel.guild,
+      });
+    } catch (error: unknown) {
+      log.error({
+        channelId: channel.id,
+        err: error,
+        message: "Failed to close the ticket of a deleted channel",
       });
     }
   });
